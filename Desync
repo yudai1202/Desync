@@ -1,0 +1,53 @@
+-- Desync Toggle (Studio only)
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local SYNC_INTERVAL = 0.4 -- 大きいほど相手から止まって見える
+local TOGGLE_KEY = Enum.KeyCode.F
+
+-- ===== サーバー側処理 =====
+if RunService:IsServer() then
+	Players.PlayerAdded:Connect(function(player)
+		-- ON/OFFフラグ
+		local flag = Instance.new("BoolValue")
+		flag.Name = "DesyncEnabled"
+		flag.Value = false
+		flag.Parent = player
+
+		player.CharacterAdded:Connect(function(char)
+			local hrp = char:WaitForChild("HumanoidRootPart")
+
+			task.spawn(function()
+				while char.Parent do
+					if flag.Value then
+						-- サーバー主導 → 同期が粗くなる
+						hrp:SetNetworkOwner(nil)
+						hrp.CFrame = hrp.CFrame
+						task.wait(SYNC_INTERVAL)
+					else
+						-- 通常状態
+						hrp:SetNetworkOwner(player)
+						task.wait(0.03)
+					end
+				end
+			end)
+		end)
+	end)
+end
+
+-- ===== クライアント側処理 =====
+if RunService:IsClient() then
+	local player = Players.LocalPlayer
+
+	UserInputService.InputBegan:Connect(function(input, gp)
+		if gp then return end
+		if input.KeyCode == TOGGLE_KEY then
+			local flag = player:FindFirstChild("DesyncEnabled")
+			if flag then
+				flag.Value = not flag.Value
+				print("Desync:", flag.Value and "ON" or "OFF")
+			end
+		end
+	end)
+end
